@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Codificador & Decodificador</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .dark .glass-card {
+            background: rgba(30, 41, 59, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .input-area {
+            resize: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-area:focus {
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            transition: transform 0.3s ease-out;
+            z-index: 50;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col items-center justify-center p-4">
+
+    <!-- Theme Toggle -->
+    <button id="themeToggle" class="fixed top-6 right-6 p-3 rounded-full bg-white dark:bg-slate-800 shadow-lg hover:scale-110 transition-transform">
+        <i class="fas fa-moon dark:hidden"></i>
+        <i class="fas fa-sun hidden dark:block text-yellow-400"></i>
+    </button>
+
+    <div class="w-full max-w-2xl glass-card rounded-3xl shadow-2xl overflow-hidden p-6 md:p-10">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-indigo-500 to-purple-600 bg-clip-text text-transparent">
+                Codificador e decodificador
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 mt-2">Codifique e decodifique suas mensagens instantaneamente</p>
+        </header>
+
+        <div class="space-y-6">
+            <!-- Entrada -->
+            <div class="relative group">
+                <label class="block text-sm font-semibold mb-2 ml-1 text-slate-600 dark:text-slate-300">Entrada de Texto</label>
+                <textarea id="inputText" class="input-area w-full h-32 p-4 rounded-2xl bg-slate-100 dark:bg-slate-900 border-none text-lg" placeholder="Digite seu texto aqui..."></textarea>
+                <button onclick="clearText()" class="absolute right-4 bottom-4 text-slate-400 hover:text-red-500 transition-colors">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            </div>
+
+            <!-- Ações -->
+            <div class="flex flex-col sm:flex-row gap-4">
+                <button onclick="process('encode')" class="flex-1 py-4 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl transition-all shadow-lg shadow-indigo-200 dark:shadow-none active:scale-95 flex items-center justify-center gap-2">
+                    <i class="fas fa-lock"></i> Codificar
+                </button>
+                <button onclick="process('decode')" class="flex-1 py-4 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl transition-all shadow-lg shadow-emerald-200 dark:shadow-none active:scale-95 flex items-center justify-center gap-2">
+                    <i class="fas fa-lock-open"></i> Decodificar
+                </button>
+            </div>
+
+            <!-- Saída -->
+            <div id="resultContainer" class="hidden animate-in fade-in duration-500">
+                <label class="block text-sm font-semibold mb-2 ml-1 text-slate-600 dark:text-slate-300">Resultado</label>
+                <div class="relative">
+                    <textarea id="outputText" readonly class="input-area w-full h-32 p-4 rounded-2xl bg-indigo-50 dark:bg-slate-800 text-indigo-900 dark:text-indigo-200 border-2 border-indigo-100 dark:border-indigo-900 text-lg font-mono"></textarea>
+                    <button onclick="copyToClipboard()" class="absolute right-4 bottom-4 p-3 bg-white dark:bg-slate-700 rounded-xl shadow hover:bg-indigo-50 dark:hover:bg-slate-600 transition-colors group">
+                        <i class="fas fa-copy text-indigo-600 dark:text-indigo-400 group-active:scale-90"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-6 py-3 rounded-full shadow-2xl flex items-center gap-3">
+        <i class="fas fa-check-circle text-emerald-500"></i>
+        <span id="toastMsg">Copiado com sucesso!</span>
+    </div>
+
+    <script>
+        // Theme Management
+        const themeToggle = document.getElementById('themeToggle');
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        const inputText = document.getElementById('inputText');
+        const outputText = document.getElementById('outputText');
+        const resultContainer = document.getElementById('resultContainer');
+        const toast = document.getElementById('toast');
+
+        function process(type) {
+            const val = inputText.value.trim();
+            if (!val) {
+                showToast("Por favor, digite um texto primeiro.", "error");
+                return;
+            }
+
+            try {
+                if (type === 'encode') {
+                    // Simple Base64 Encoding
+                    outputText.value = btoa(unescape(encodeURIComponent(val)));
+                } else {
+                    // Simple Base64 Decoding
+                    outputText.value = decodeURIComponent(escape(atob(val)));
+                }
+                
+                resultContainer.classList.remove('hidden');
+                outputText.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } catch (e) {
+                showToast("Erro: Formato inválido para decodificação.", "error");
+            }
+        }
+
+        function clearText() {
+            inputText.value = '';
+            outputText.value = '';
+            resultContainer.classList.add('hidden');
+        }
+
+        function copyToClipboard() {
+            if (!outputText.value) return;
+            
+            // Replaced navigator.clipboard with execCommand for better compatibility in iframes
+            const textarea = document.createElement('textarea');
+            textarea.value = outputText.value;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            
+            showToast("Texto copiado para a área de transferência!");
+        }
+
+        function showToast(msg, type = "success") {
+            const toastMsg = document.getElementById('toastMsg');
+            toastMsg.innerText = msg;
+            
+            const icon = toast.querySelector('i');
+            if (type === "error") {
+                icon.className = "fas fa-exclamation-circle text-red-500";
+            } else {
+                icon.className = "fas fa-check-circle text-emerald-500";
+            }
+
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Check system preference
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+</body>
+</html>
+
